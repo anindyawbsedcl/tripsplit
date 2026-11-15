@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" role="img" aria-label="Sikkim mountain landscape illustration">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#88c7f4"/>
+      <stop offset="1" stop-color="#edf8ff"/>
+    </linearGradient>
+    <linearGradient id="mountain" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#5c82a0"/>
+      <stop offset="1" stop-color="#274d69"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="480" fill="url(#sky)"/>
+  <circle cx="1020" cy="94" r="60" fill="#fff3ab" opacity=".88"/>
+  <path d="m0 351 245-222 92 87L479 65l225 251 143-145 353 180v129H0V351Z" fill="url(#mountain)"/>
+  <path d="m245 129 92 87 142-151 111 124-93-45-37 50-54-32-65 82-55-39-70 44 29-120ZM847 171l112 57-61 5-38 46-41-31-63 27 91-104Z" fill="#fff" opacity=".93"/>
+  <path d="M0 368c198-66 371-47 548 17 213 77 419-23 652-69v164H0V368Z" fill="#326c5c"/>
+  <path d="M0 405c209-53 382-24 557 27 181 53 398-18 643-70v118H0v-75Z" fill="#183f3c"/>
+  <g fill="#15362f">
+    <path d="m109 322-38 104h76l-38-104Z"/><path d="m180 346-31 92h62l-31-92Z"/><path d="m1005 310-46 125h92l-46-125Z"/><path d="m1083 343-34 97h68l-34-97Z"/>
+  </g>
+</svg>

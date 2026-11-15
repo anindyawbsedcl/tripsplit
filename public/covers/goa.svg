@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" role="img" aria-label="Tropical Goa coast illustration">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#7ed9f5"/>
+      <stop offset="1" stop-color="#e6f7ff"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="1" y2=".4">
+      <stop stop-color="#0bb8ba"/>
+      <stop offset="1" stop-color="#087fc8"/>
+    </linearGradient>
+    <linearGradient id="sand" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#ffe09a"/>
+      <stop offset="1" stop-color="#f3b963"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="480" fill="url(#sky)"/>
+  <circle cx="1010" cy="92" r="58" fill="#fff4a8" opacity=".9"/>
+  <path d="M0 245c177-34 274 36 435 8 177-31 310-73 479-44 125 22 199 11 286-8v279H0V245Z" fill="url(#sea)"/>
+  <path d="M373 480c107-156 276-194 438-164 119 21 226 3 389-50v214H373Z" fill="url(#sand)"/>
+  <path d="M0 241c105-13 171-67 275-65 86 2 130 42 212 59-93 17-186 27-291 20-65-4-125 7-196 22v-36Z" fill="#176b58"/>
+  <path d="M78 236c25-91 70-139 132-175-35 46-57 98-64 166M126 214c-28-54-57-83-98-107 52 9 87 31 112 66M147 183c35-53 76-78 122-88-45 30-74 66-91 114" fill="none" stroke="#124f43" stroke-width="17" stroke-linecap="round"/>
+  <path d="M118 205c9 85 5 161-17 229" fill="none" stroke="#73502f" stroke-width="21" stroke-linecap="round"/>
+  <path d="M548 282c79 29 164 27 247 2" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".72"/>
+  <path d="M726 260c63 24 129 23 197 4" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" role="img" aria-label="Puri temple and coast illustration">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffbd83"/>
+      <stop offset="1" stop-color="#ffe9c7"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#27aec3"/>
+      <stop offset="1" stop-color="#2475b9"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="480" fill="url(#sky)"/>
+  <circle cx="920" cy="104" r="64" fill="#fff0a0" opacity=".95"/>
+  <path d="M0 318c218-36 425 35 622 10 214-26 393-52 578-16v168H0V318Z" fill="url(#sea)"/>
+  <path d="M0 382c208-31 364 19 563 31 196 12 371-26 637-52v119H0v-98Z" fill="#f3c36d"/>
+  <g fill="#8f4d2e">
+    <path d="M190 115h194l-18 254H208l-18-254Z"/>
+    <path d="m287 38 62 78H225l62-78Z"/>
+    <path d="M264 21h46v27h-46z"/>
+    <path d="M226 188h122v16H226zM217 246h140v17H217zM211 310h151v18H211z" fill="#ca7443"/>
+    <path d="M257 275h60v94h-60z" fill="#4f2c28"/>
+  </g>
+  <path d="M286 20V0l53 16-53 7" fill="#d84b3e"/>
+  <path d="M558 339c104 33 208 31 320 1M734 299c86 24 172 24 263 4" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".7"/>
+  <path d="M83 205c33-55 74-88 126-107-41 36-66 78-75 128M120 186c-31-38-64-57-101-64 47-7 84 5 111 31" fill="none" stroke="#27604d" stroke-width="15" stroke-linecap="round"/>
+  <path d="M116 196c11 77 8 143-7 196" fill="none" stroke="#6c462d" stroke-width="17" stroke-linecap="round"/>
+</svg>

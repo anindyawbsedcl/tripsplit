@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TripSplit maskable app icon">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1473e6"/>
+      <stop offset="1" stop-color="#073b8c"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="355" cy="157" r="27" fill="#ffd65a"/>
+  <path d="M105 326 209 181l53 69 40-49 105 125H105Z" fill="#fff"/>
+  <path d="m137 326 74-103 50 65 43-51 76 89H137Z" fill="#22c9a5"/>
+  <path d="M146 358h220" stroke="#fff" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="146" cy="358" r="26" fill="#ffd65a"/>
+  <circle cx="366" cy="358" r="26" fill="#ff7968"/>
+</svg>
