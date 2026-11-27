@@ -10,7 +10,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isValidTrip(value: unknown): value is Trip {
+export function isValidTrip(value: unknown): value is Trip {
   if (!isRecord(value)) return false;
   return (
     typeof value.id === "string" &&
@@ -33,6 +33,29 @@ export function validateBackupPayload(
 ): { ok: true; payload: BackupPayload } | { ok: false; error: string } {
   if (!isRecord(data)) {
     return { ok: false, error: "Backup file must be a JSON object." };
+  }
+
+  // Support single-trip export { trip: Trip } or raw Trip object
+  if (isValidTrip(data)) {
+    return {
+      ok: true,
+      payload: {
+        activeTripId: data.id,
+        trips: [data],
+      },
+    };
+  }
+
+  if ("trip" in data && isValidTrip(data.trip)) {
+    return {
+      ok: true,
+      payload: {
+        exportedAt:
+          typeof data.exportedAt === "string" ? data.exportedAt : undefined,
+        activeTripId: data.trip.id,
+        trips: [data.trip],
+      },
+    };
   }
 
   if (!Array.isArray(data.trips) || data.trips.length === 0) {

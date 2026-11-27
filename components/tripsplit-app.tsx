@@ -20,6 +20,7 @@ import {
   LogOut,
   MapPin,
   Menu,
+  Moon,
   Pencil,
   Plane,
   Plus,
@@ -28,8 +29,10 @@ import {
   RotateCcw,
   Search,
   Settings,
+  Share2,
   ShieldCheck,
   Smartphone,
+  Sun,
   Trash2,
   Upload,
   UserPlus,
@@ -50,6 +53,7 @@ import {
 } from "@/lib/finance";
 import { exportTripReportPng } from "@/lib/report-png";
 import { createSeedTrips } from "@/lib/seed";
+import { buildShareUrl } from "@/lib/share";
 import {
   CATEGORY_META,
   type AppView,
@@ -76,7 +80,8 @@ import {
 } from "./ui";
 
 const STORAGE_KEY = "tripsplit-state-v1";
-const APP_VERSION = "v1.1.0";
+const THEME_STORAGE_KEY = "tripsplit-theme";
+const APP_VERSION = "v1.2.0";
 const MEMBER_COLORS = ["#087f8c", "#2563c9", "#e46d45", "#8b4cc3", "#cf3d71", "#31885b"];
 
 interface BeforeInstallPromptEvent extends Event {
@@ -139,6 +144,7 @@ export function TripSplitApp() {
   const [syncStatus, setSyncStatus] = useState<"idle" | "syncing" | "synced" | "error">("idle");
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [pendingImport, setPendingImport] = useState<BackupPayload | null>(null);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const skipNextAutoSyncRef = useRef(false);
 
@@ -287,6 +293,15 @@ export function TripSplitApp() {
     const initialStateTimer = window.setTimeout(() => {
       setOnline(navigator.onLine);
       setStandalone(window.matchMedia("(display-mode: standalone)").matches);
+      const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+      const preferredTheme: "light" | "dark" =
+        savedTheme === "dark" || savedTheme === "light"
+          ? savedTheme
+          : window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+      setTheme(preferredTheme);
+      document.documentElement.dataset.theme = preferredTheme;
     }, 0);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
@@ -580,6 +595,33 @@ export function TripSplitApp() {
     }
   }
 
+  function exportTripJson(trip: Trip) {
+    const slug = trip.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "trip";
+    downloadFile(
+      `${slug}.json`,
+      JSON.stringify({ exportedAt: new Date().toISOString(), trip }, null, 2),
+      "application/json",
+    );
+    showToast(`Exported ${trip.name} as JSON.`);
+  }
+
+  async function shareTripLink(trip: Trip) {
+    const url = buildShareUrl(window.location.origin, trip);
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(`View-only link copied for ${trip.name}.`);
+    } catch {
+      window.prompt("Copy this view-only link:", url);
+    }
+  }
+
+  function toggleTheme() {
+    const next: "light" | "dark" = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    window.localStorage.setItem(THEME_STORAGE_KEY, next);
+  }
+
   async function handleAuthSuccess(
     user: AuthUserSummary,
     mode: "login" | "register",
@@ -707,6 +749,8 @@ export function TripSplitApp() {
           syncStatus={syncStatus}
           onOpenAuth={() => setAuthModalOpen(true)}
           onSyncNow={() => void pushToCloud(trips, activeTripId, true)}
+          theme={theme}
+          onToggleTheme={toggleTheme}
         />
 
         {!online ? (
@@ -755,6 +799,9 @@ export function TripSplitApp() {
               activeTripId={activeTrip.id}
               onOpenTrip={openTrip}
               onCreateTrip={() => openTripForm()}
+              onShareTrip={(trip) => void shareTripLink(trip)}
+              onExportTripJson={exportTripJson}
+              onImportTripJson={triggerImportBackup}
             />
           ) : null}
           {view === "members" ? (
@@ -800,6 +847,8 @@ export function TripSplitApp() {
               onInstall={installApp}
               onEditTrip={() => openTripForm(activeTrip)}
               onToggleArchive={toggleArchive}
+              onShareTrip={() => void shareTripLink(activeTrip)}
+              onExportTripJson={() => exportTripJson(activeTrip)}
               onExportBackup={exportBackup}
               onImportBackup={triggerImportBackup}
               onOpenAuth={() => setAuthModalOpen(true)}
@@ -1012,6 +1061,8 @@ function TopBar({
   syncStatus,
   onOpenAuth,
   onSyncNow,
+  theme,
+  onToggleTheme,
 }: {
   trips: Trip[];
   activeTrip: Trip;
@@ -1023,7 +1074,13 @@ function TopBar({
   syncStatus: "idle" | "syncing" | "synced" | "error";
   onOpenAuth: () => void;
   onSyncNow: () => void;
+  theme: "light" | "dark";
+  onToggleTheme: () => void;
 }) {
+  const switcherTrips = trips.filter(
+    (trip) => trip.status === "active" || trip.id === activeTrip.id,
+  );
+
   return (
     <header className="topbar">
       <button className="icon-button mobile-menu-button" type="button" onClick={onOpenMenu} aria-label="Open menu">
@@ -1036,14 +1093,25 @@ function TopBar({
           <span>{activeTrip.name}</span>
         </span>
         <select value={activeTrip.id} onChange={(event) => onTripChange(event.target.value)} aria-label="Switch active trip">
-          {trips.map((trip) => (
-            <option value={trip.id} key={trip.id}>{trip.name}</option>
+          {switcherTrips.map((trip) => (
+            <option value={trip.id} key={trip.id}>
+              {trip.status === "archived" ? `${trip.name} (Archived)` : trip.name}
+            </option>
           ))}
         </select>
         <ChevronDown size={17} />
       </label>
 
       <div className="topbar-actions">
+        <button
+          className="icon-button theme-toggle"
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={theme === "dark" ? "Switch to light UI" : "Switch to dark UI"}
+          title={theme === "dark" ? "Switch to light UI" : "Switch to dark UI"}
+        >
+          {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+        </button>
         {authUser ? (
           <button
             className={`sync-pill ${syncStatus}`}
@@ -1268,52 +1336,131 @@ function TripsScreen({
   activeTripId,
   onOpenTrip,
   onCreateTrip,
+  onShareTrip,
+  onExportTripJson,
+  onImportTripJson,
 }: {
   trips: Trip[];
   activeTripId: string;
   onOpenTrip: (id: string) => void;
   onCreateTrip: () => void;
+  onShareTrip: (trip: Trip) => void;
+  onExportTripJson: (trip: Trip) => void;
+  onImportTripJson: () => void;
 }) {
+  const [tab, setTab] = useState<"active" | "archived">("active");
+  const activeTrips = trips.filter((trip) => trip.status === "active");
+  const archivedTrips = trips.filter((trip) => trip.status === "archived");
+  const visibleTrips = tab === "active" ? activeTrips : archivedTrips;
+
   return (
     <div className="screen">
       <PageHeading
         kicker="Every journey in one place"
         title="Your trips"
-        description="Pick up where you left off or start planning a new adventure."
-        action={<button className="button button-primary" type="button" onClick={onCreateTrip}><Plus size={18} /> Create trip</button>}
+        description="Active journeys stay here; archived trips are kept under the Archived tab."
+        action={
+          <div className="report-actions">
+            <button className="button button-secondary" type="button" onClick={onImportTripJson}>
+              <Upload size={17} /> Import JSON
+            </button>
+            <button className="button button-primary" type="button" onClick={onCreateTrip}>
+              <Plus size={18} /> Create trip
+            </button>
+          </div>
+        }
       />
-      <div className="trip-card-grid">
-        {trips.map((trip) => {
-          const transfers = calculateSettlement(calculateBalances(trip));
-          const completed = transfers.filter((transfer) => trip.settledTransferIds.includes(transfer.id)).length;
-          const settled = trip.expenses.length > 0 && (transfers.length === 0 || completed === transfers.length);
-          return (
-            <article className={trip.id === activeTripId ? "trip-card active" : "trip-card"} key={trip.id}>
-              <button className="trip-card-open" type="button" onClick={() => onOpenTrip(trip.id)} aria-label={`Open ${trip.name}`}>
-                <span className="trip-card-cover" style={{ backgroundImage: `url(${trip.cover})` }}>
-                  {trip.id === activeTripId ? <span className="active-trip-badge">Active trip</span> : null}
-                  {trip.status === "archived" ? <span className="archived-trip-badge"><Archive size={13} /> Archived</span> : null}
-                </span>
-                <span className="trip-card-body">
-                  <span className="trip-card-title"><span><strong>{trip.name}</strong><small><MapPin size={13} /> {trip.destination}</small></span><ChevronRight size={20} /></span>
-                  <span className="trip-card-date"><CalendarDays size={15} /> {formatDateRange(trip.startDate, trip.endDate)}</span>
-                  <span className="trip-card-meta">
-                    <span><AvatarStack members={trip.members} limit={3} /><small>{trip.members.length} members</small></span>
-                    <span><small>Total spent</small><strong>{formatMoney(totalSpent(trip), trip.currency)}</strong></span>
-                  </span>
-                  <span className={settled ? "trip-status settled" : "trip-status open"}>
-                    <span>{settled ? <CheckCircle2 size={14} /> : <CircleDollarSign size={14} />}{settled ? "Settled" : trip.expenses.length ? `${transfers.length - completed} payments left` : "No expenses yet"}</span>
-                    <small>{trip.expenses.length} expenses</small>
-                  </span>
-                </span>
-              </button>
-            </article>
-          );
-        })}
-        <button className="create-trip-card" type="button" onClick={onCreateTrip}>
-          <span><Plus size={25} /></span><strong>Plan another trip</strong><small>New destination, same simple splitting</small>
+
+      <div className="trip-tabs" role="tablist" aria-label="Trip status filter">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "active"}
+          className={tab === "active" ? "trip-tab active" : "trip-tab"}
+          onClick={() => setTab("active")}
+        >
+          Active trips <span className="trip-tab-count">{activeTrips.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "archived"}
+          className={tab === "archived" ? "trip-tab active" : "trip-tab"}
+          onClick={() => setTab("archived")}
+        >
+          <Archive size={15} /> Archived <span className="trip-tab-count">{archivedTrips.length}</span>
         </button>
       </div>
+
+      {visibleTrips.length === 0 ? (
+        <EmptyState
+          icon={tab === "archived" ? Archive : Plane}
+          title={tab === "archived" ? "No archived trips" : "No active trips"}
+          description={
+            tab === "archived"
+              ? "Trips you archive from Settings will appear here as read-only."
+              : "Create a new trip or import a trip JSON file to get started."
+          }
+          action={
+            tab === "active" ? (
+              <button className="button button-primary" type="button" onClick={onCreateTrip}>
+                <Plus size={18} /> Create trip
+              </button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="trip-card-grid">
+          {visibleTrips.map((trip) => {
+            const transfers = calculateSettlement(calculateBalances(trip));
+            const completed = transfers.filter((transfer) => trip.settledTransferIds.includes(transfer.id)).length;
+            const settled = trip.expenses.length > 0 && (transfers.length === 0 || completed === transfers.length);
+            return (
+              <article className={trip.id === activeTripId ? "trip-card active" : "trip-card"} key={trip.id}>
+                <button className="trip-card-open" type="button" onClick={() => onOpenTrip(trip.id)} aria-label={`Open ${trip.name}`}>
+                  <span className="trip-card-cover" style={{ backgroundImage: `url(${trip.cover})` }}>
+                    {trip.id === activeTripId ? <span className="active-trip-badge">Active trip</span> : null}
+                    {trip.status === "archived" ? <span className="archived-trip-badge"><Archive size={13} /> Archived</span> : null}
+                  </span>
+                  <span className="trip-card-body">
+                    <span className="trip-card-title"><span><strong>{trip.name}</strong><small><MapPin size={13} /> {trip.destination}</small></span><ChevronRight size={20} /></span>
+                    <span className="trip-card-date"><CalendarDays size={15} /> {formatDateRange(trip.startDate, trip.endDate)}</span>
+                    <span className="trip-card-meta">
+                      <span><AvatarStack members={trip.members} limit={3} /><small>{trip.members.length} members</small></span>
+                      <span><small>Total spent</small><strong>{formatMoney(totalSpent(trip), trip.currency)}</strong></span>
+                    </span>
+                    <span className={settled ? "trip-status settled" : "trip-status open"}>
+                      <span>{settled ? <CheckCircle2 size={14} /> : <CircleDollarSign size={14} />}{settled ? "Settled" : trip.expenses.length ? `${transfers.length - completed} payments left` : "No expenses yet"}</span>
+                      <small>{trip.expenses.length} expenses</small>
+                    </span>
+                  </span>
+                </button>
+                <div className="trip-card-footer">
+                  <button
+                    className="button button-secondary trip-card-action"
+                    type="button"
+                    onClick={() => onShareTrip(trip)}
+                  >
+                    <Share2 size={15} /> Share view-only
+                  </button>
+                  <button
+                    className="button button-secondary trip-card-action"
+                    type="button"
+                    onClick={() => onExportTripJson(trip)}
+                  >
+                    <Download size={15} /> Export JSON
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+          {tab === "active" ? (
+            <button className="create-trip-card" type="button" onClick={onCreateTrip}>
+              <span><Plus size={25} /></span><strong>Plan another trip</strong><small>New destination, same simple splitting</small>
+            </button>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
@@ -1590,6 +1737,8 @@ function SettingsScreen({
   onInstall,
   onEditTrip,
   onToggleArchive,
+  onShareTrip,
+  onExportTripJson,
   onExportBackup,
   onImportBackup,
   onOpenAuth,
@@ -1608,6 +1757,8 @@ function SettingsScreen({
   onInstall: () => void;
   onEditTrip: () => void;
   onToggleArchive: () => void;
+  onShareTrip: () => void;
+  onExportTripJson: () => void;
   onExportBackup: () => void;
   onImportBackup: () => void;
   onOpenAuth: () => void;
@@ -1629,7 +1780,12 @@ function SettingsScreen({
         <section className="card setting-card">
           <div className="setting-icon blue"><Plane size={23} /></div>
           <div><span className="section-kicker">Active trip</span><h2>{trip.name}</h2><p>{trip.destination} · {trip.currency} · {trip.status === "active" ? "Open for changes" : "Archived and read-only"}</p></div>
-          <div className="setting-actions"><button className="button button-secondary" type="button" onClick={onEditTrip}><Pencil size={16} /> Edit details</button><button className="button button-secondary" type="button" onClick={onToggleArchive}><Archive size={16} /> {trip.status === "active" ? "Archive" : "Reopen"}</button></div>
+          <div className="setting-actions">
+            <button className="button button-secondary" type="button" onClick={onEditTrip}><Pencil size={16} /> Edit details</button>
+            <button className="button button-secondary" type="button" onClick={onToggleArchive}><Archive size={16} /> {trip.status === "active" ? "Archive" : "Reopen"}</button>
+            <button className="button button-secondary" type="button" onClick={onShareTrip}><Share2 size={16} /> Share link</button>
+            <button className="button button-secondary" type="button" onClick={onExportTripJson}><Download size={16} /> Trip JSON</button>
+          </div>
         </section>
 
         <section className="card setting-card">

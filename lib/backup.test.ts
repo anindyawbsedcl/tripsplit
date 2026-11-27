@@ -16,6 +16,18 @@ describe("validateBackupPayload", () => {
     }
   });
 
+  it("accepts a single-trip JSON export", () => {
+    const result = validateBackupPayload({
+      exportedAt: "2026-11-27T00:00:00.000Z",
+      trip: SEED_TRIPS[0],
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.payload.trips).toHaveLength(1);
+      expect(result.payload.activeTripId).toBe(SEED_TRIPS[0].id);
+    }
+  });
+
   it("rejects empty or malformed backups", () => {
     expect(validateBackupPayload(null).ok).toBe(false);
     expect(validateBackupPayload({ trips: [] }).ok).toBe(false);
