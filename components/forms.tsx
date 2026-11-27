@@ -704,3 +704,235 @@ export function ExpenseFormModal({
     </Modal>
   );
 }
+
+export interface AuthUserSummary {
+  userId: string;
+  email: string;
+  name: string;
+}
+
+export function AuthModal({
+  onClose,
+  onSuccess,
+}: {
+  onClose: () => void;
+  onSuccess: (user: AuthUserSummary, mode: "login" | "register") => void;
+}) {
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+
+    if (mode === "register" && !name.trim()) {
+      setError("Enter your display name.");
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const endpoint =
+        mode === "login" ? "/api/auth/login" : "/api/auth/register";
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          mode === "login"
+            ? { email: email.trim(), password }
+            : { name: name.trim(), email: email.trim(), password },
+        ),
+      });
+      const data = (await response.json()) as {
+        user?: AuthUserSummary;
+        error?: string;
+      };
+      if (!response.ok || !data.user) {
+        setError(data.error ?? "Authentication failed.");
+        return;
+      }
+      onSuccess(data.user, mode);
+    } catch {
+      setError("Could not reach the server. Check your connection.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={mode === "login" ? "Sign in to TripSplit" : "Create your account"}
+      description="Sync your trips across devices and keep a server backup."
+      onClose={onClose}
+      size="small"
+    >
+      <div className="auth-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "login"}
+          className={mode === "login" ? "auth-tab active" : "auth-tab"}
+          onClick={() => {
+            setMode("login");
+            setError("");
+          }}
+        >
+          Sign in
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "register"}
+          className={mode === "register" ? "auth-tab active" : "auth-tab"}
+          onClick={() => {
+            setMode("register");
+            setError("");
+          }}
+        >
+          Create account
+        </button>
+      </div>
+
+      <form className="form-stack" onSubmit={submit}>
+        {mode === "register" ? (
+          <label className="field">
+            <span>Display name</span>
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Anindya"
+              maxLength={60}
+              autoComplete="name"
+            />
+          </label>
+        ) : null}
+
+        <label className="field">
+          <span>Email</span>
+          <input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="you@example.com"
+            autoComplete="email"
+          />
+        </label>
+
+        <label className="field">
+          <span>Password</span>
+          <input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="At least 6 characters"
+            autoComplete={mode === "login" ? "current-password" : "new-password"}
+          />
+        </label>
+
+        {error ? (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        <div className="modal-actions">
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+          >
+            Cancel
+          </button>
+          <button
+            className="button button-primary"
+            type="submit"
+            disabled={submitting}
+          >
+            {submitting
+              ? "Please wait..."
+              : mode === "login"
+                ? "Sign in"
+                : "Create account"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function ImportBackupModal({
+  tripCount,
+  expenseCount,
+  exportedAt,
+  onClose,
+  onConfirm,
+}: {
+  tripCount: number;
+  expenseCount: number;
+  exportedAt?: string;
+  onClose: () => void;
+  onConfirm: (strategy: "merge" | "replace") => void;
+}) {
+  return (
+    <Modal
+      title="Import local backup"
+      description="Choose how to bring these trips into your workspace."
+      onClose={onClose}
+      size="small"
+    >
+      <div className="form-stack">
+        <div className="import-summary">
+          <strong>
+            {tripCount} trip{tripCount === 1 ? "" : "s"} · {expenseCount} expense
+            {expenseCount === 1 ? "" : "s"}
+          </strong>
+          {exportedAt ? (
+            <small>
+              Exported {new Date(exportedAt).toLocaleString()}
+            </small>
+          ) : null}
+        </div>
+        <p className="import-hint">
+          <strong>Merge</strong> adds new trips and updates matching trip IDs while keeping your other trips.{" "}
+          <strong>Replace</strong> overwrites all trips currently on this device.
+        </p>
+        <div className="modal-actions">
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={() => onConfirm("replace")}
+          >
+            Replace all
+          </button>
+          <button
+            className="button button-primary"
+            type="button"
+            onClick={() => onConfirm("merge")}
+          >
+            Merge trips
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

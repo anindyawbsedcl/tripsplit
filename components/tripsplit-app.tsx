@@ -14,19 +14,24 @@ import {
   Download,
   HandCoins,
   House,
+  ImageDown,
   Info,
+  LogIn,
+  LogOut,
   MapPin,
   Menu,
   Pencil,
   Plane,
   Plus,
   Receipt,
+  RefreshCw,
   RotateCcw,
   Search,
   Settings,
   ShieldCheck,
   Smartphone,
   Trash2,
+  Upload,
   UserPlus,
   Users,
   WalletCards,
@@ -34,7 +39,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { mergeTrips, validateBackupPayload, type BackupPayload } from "@/lib/backup";
 import {
   calculateBalances,
   calculateSettlement,
@@ -42,6 +48,7 @@ import {
   totalSpent,
   totalsByCategory,
 } from "@/lib/finance";
+import { exportTripReportPng } from "@/lib/report-png";
 import { createSeedTrips } from "@/lib/seed";
 import {
   CATEGORY_META,
@@ -52,9 +59,12 @@ import {
   type Trip,
 } from "@/lib/types";
 import {
+  AuthModal,
   ExpenseFormModal,
+  ImportBackupModal,
   MemberFormModal,
   TripFormModal,
+  type AuthUserSummary,
   type TripFormValue,
 } from "./forms";
 import {
@@ -66,6 +76,7 @@ import {
 } from "./ui";
 
 const STORAGE_KEY = "tripsplit-state-v1";
+const APP_VERSION = "v1.1.0";
 const MEMBER_COLORS = ["#087f8c", "#2563c9", "#e46d45", "#8b4cc3", "#cf3d71", "#31885b"];
 
 interface BeforeInstallPromptEvent extends Event {
@@ -121,7 +132,73 @@ export function TripSplitApp() {
   const [toast, setToast] = useState("");
   const [online, setOnline] = useState(true);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installBannerDismissed, setInstallBannerDismissed] = useState(false);
   const [standalone, setStandalone] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<"idle" | "syncing" | "synced" | "error">("idle");
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<BackupPayload | null>(null);
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
+  const skipNextAutoSyncRef = useRef(false);
+
+  const pushToCloud = useCallback(
+    async (nextTrips: Trip[], nextActiveTripId: string, notify = false) => {
+      setSyncStatus("syncing");
+      try {
+        const response = await fetch("/api/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ trips: nextTrips, activeTripId: nextActiveTripId }),
+        });
+        if (!response.ok) {
+          setSyncStatus("error");
+          if (notify) setToast("Could not sync to server.");
+          return false;
+        }
+        const data = (await response.json()) as { updatedAt: string };
+        setLastSyncedAt(data.updatedAt);
+        setSyncStatus("synced");
+        if (notify) setToast("Trips synced to cloud.");
+        return true;
+      } catch {
+        setSyncStatus("error");
+        if (notify) setToast("Could not reach server for sync.");
+        return false;
+      }
+    },
+    [],
+  );
+
+  const pullFromCloud = useCallback(async (notify = false) => {
+    setSyncStatus("syncing");
+    try {
+      const response = await fetch("/api/sync", { cache: "no-store" });
+      if (!response.ok) {
+        setSyncStatus("error");
+        if (notify) setToast("Could not load cloud backup.");
+        return null;
+      }
+      const data = (await response.json()) as {
+        workspace: { trips: Trip[]; activeTripId: string; updatedAt: string } | null;
+      };
+      if (data.workspace && data.workspace.trips.length > 0) {
+        skipNextAutoSyncRef.current = true;
+        setTrips(data.workspace.trips);
+        setActiveTripId(data.workspace.activeTripId);
+        setLastSyncedAt(data.workspace.updatedAt);
+        setSyncStatus("synced");
+        if (notify) setToast("Loaded trips from cloud.");
+      } else {
+        setSyncStatus("idle");
+      }
+      return data.workspace;
+    } catch {
+      setSyncStatus("error");
+      if (notify) setToast("Could not reach server for sync.");
+      return null;
+    }
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -157,6 +234,42 @@ export function TripSplitApp() {
       JSON.stringify({ trips, activeTripId }),
     );
   }, [activeTripId, hydrated, trips]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    let active = true;
+
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : { user: null }))
+      .then(async (data: { user?: AuthUserSummary | null }) => {
+        if (!active || !data.user) return;
+        setAuthUser(data.user);
+        const workspace = await pullFromCloud(false);
+        if (!active) return;
+        if (!workspace) {
+          await pushToCloud(trips, activeTripId, false);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+    // Intentionally run once after initial local hydration
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
+
+  useEffect(() => {
+    if (!hydrated || !authUser || !online) return;
+    if (skipNextAutoSyncRef.current) {
+      skipNextAutoSyncRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void pushToCloud(trips, activeTripId, false);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [activeTripId, authUser, hydrated, online, pushToCloud, trips]);
 
   useEffect(() => {
     const handleOnline = () => setOnline(true);
@@ -402,10 +515,98 @@ export function TripSplitApp() {
   function exportBackup() {
     downloadFile(
       "tripsplit-backup.json",
-      JSON.stringify({ exportedAt: new Date().toISOString(), trips }, null, 2),
+      JSON.stringify(
+        { exportedAt: new Date().toISOString(), activeTripId, trips },
+        null,
+        2,
+      ),
       "application/json",
     );
     showToast("Backup downloaded to this device.");
+  }
+
+  function triggerImportBackup() {
+    backupInputRef.current?.click();
+  }
+
+  async function handleBackupFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as unknown;
+      const result = validateBackupPayload(parsed);
+      if (!result.ok) {
+        showToast(result.error);
+        return;
+      }
+      setPendingImport(result.payload);
+    } catch {
+      showToast("Could not read backup file. Make sure it is valid JSON.");
+    }
+  }
+
+  function applyImportedBackup(strategy: "merge" | "replace") {
+    if (!pendingImport) return;
+    const nextTrips =
+      strategy === "merge"
+        ? mergeTrips(trips, pendingImport.trips)
+        : pendingImport.trips;
+    const nextActiveId =
+      pendingImport.activeTripId &&
+      nextTrips.some((trip) => trip.id === pendingImport.activeTripId)
+        ? pendingImport.activeTripId
+        : nextTrips[0].id;
+
+    setTrips(nextTrips);
+    setActiveTripId(nextActiveId);
+    setPendingImport(null);
+    setView("overview");
+    showToast(
+      strategy === "merge"
+        ? `Merged ${pendingImport.trips.length} trip(s) from backup.`
+        : `Restored ${pendingImport.trips.length} trip(s) from backup.`,
+    );
+  }
+
+  async function exportPngReport() {
+    try {
+      await exportTripReportPng(activeTrip);
+      showToast("Trip report PNG downloaded.");
+    } catch {
+      showToast("Could not generate PNG report.");
+    }
+  }
+
+  async function handleAuthSuccess(
+    user: AuthUserSummary,
+    mode: "login" | "register",
+  ) {
+    setAuthUser(user);
+    setAuthModalOpen(false);
+    if (mode === "register") {
+      await pushToCloud(trips, activeTripId, false);
+      showToast(`Welcome, ${user.name}! Your trips are synced.`);
+      return;
+    }
+
+    const workspace = await pullFromCloud(false);
+    if (workspace) {
+      showToast(`Signed in as ${user.name}. Cloud trips loaded.`);
+    } else {
+      await pushToCloud(trips, activeTripId, false);
+      showToast(`Signed in as ${user.name}. Local trips synced to cloud.`);
+    }
+  }
+
+  async function signOut() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    setAuthUser(null);
+    setSyncStatus("idle");
+    setLastSyncedAt(null);
+    showToast("Signed out. Local trips remain on this device.");
   }
 
   function exportCsv() {
@@ -461,6 +662,9 @@ export function TripSplitApp() {
         onNavigate={navigate}
         onInstall={installApp}
         installed={standalone}
+        authUser={authUser}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onSignOut={signOut}
       />
 
       {mobileMenuOpen ? (
@@ -479,6 +683,12 @@ export function TripSplitApp() {
               onNavigate={navigate}
               onInstall={installApp}
               installed={standalone}
+              authUser={authUser}
+              onOpenAuth={() => {
+                setMobileMenuOpen(false);
+                setAuthModalOpen(true);
+              }}
+              onSignOut={signOut}
               mobile
             />
           </div>
@@ -493,11 +703,39 @@ export function TripSplitApp() {
           onOpenMenu={() => setMobileMenuOpen(true)}
           onAddExpense={() => openExpenseForm()}
           onNotify={() => showToast("You are all caught up.")}
+          authUser={authUser}
+          syncStatus={syncStatus}
+          onOpenAuth={() => setAuthModalOpen(true)}
+          onSyncNow={() => void pushToCloud(trips, activeTripId, true)}
         />
 
         {!online ? (
           <div className="offline-banner" role="status">
             <WifiOff size={16} /> You are offline. Changes will stay on this device.
+          </div>
+        ) : null}
+
+        {installPrompt && !standalone && !installBannerDismissed ? (
+          <div className="pwa-install-banner" role="region" aria-label="Install TripSplit app">
+            <div className="pwa-install-copy">
+              <Smartphone size={18} />
+              <span>
+                <strong>Install TripSplit</strong> — add to your Android home screen for an app-like experience.
+              </span>
+            </div>
+            <div className="pwa-install-actions">
+              <button className="button button-primary" type="button" onClick={() => void installApp()}>
+                <Download size={16} /> Install
+              </button>
+              <button
+                className="icon-button"
+                type="button"
+                onClick={() => setInstallBannerDismissed(true)}
+                aria-label="Dismiss install banner"
+              >
+                <X size={16} />
+              </button>
+            </div>
           </div>
         ) : null}
 
@@ -544,24 +782,51 @@ export function TripSplitApp() {
             />
           ) : null}
           {view === "reports" ? (
-            <ReportsScreen trip={activeTrip} onExport={exportCsv} />
+            <ReportsScreen
+              trip={activeTrip}
+              onExportCsv={exportCsv}
+              onExportPng={() => void exportPngReport()}
+            />
           ) : null}
           {view === "settings" ? (
             <SettingsScreen
               trip={activeTrip}
               installed={standalone}
               installAvailable={Boolean(installPrompt)}
+              authUser={authUser}
+              syncStatus={syncStatus}
+              lastSyncedAt={lastSyncedAt}
+              online={online}
               onInstall={installApp}
               onEditTrip={() => openTripForm(activeTrip)}
               onToggleArchive={toggleArchive}
               onExportBackup={exportBackup}
+              onImportBackup={triggerImportBackup}
+              onOpenAuth={() => setAuthModalOpen(true)}
+              onSignOut={() => void signOut()}
+              onSyncNow={() => void pushToCloud(trips, activeTripId, true)}
+              onPullCloud={() => void pullFromCloud(true)}
               onReset={resetDemo}
             />
           ) : null}
         </main>
 
+        <footer className="app-footer">
+          <span>Crafted with ❤️ by A N I N D Y A</span>
+          <span className="app-version">{APP_VERSION}</span>
+        </footer>
+
         <BottomNavigation view={view} onNavigate={navigate} />
       </div>
+
+      <input
+        ref={backupInputRef}
+        className="hidden-file-input"
+        type="file"
+        accept="application/json,.json"
+        onChange={handleBackupFileChange}
+        aria-label="Import local backup JSON"
+      />
 
       {tripFormOpen ? (
         <TripFormModal
@@ -597,6 +862,26 @@ export function TripSplitApp() {
         />
       ) : null}
 
+      {authModalOpen ? (
+        <AuthModal
+          onClose={() => setAuthModalOpen(false)}
+          onSuccess={(user, mode) => void handleAuthSuccess(user, mode)}
+        />
+      ) : null}
+
+      {pendingImport ? (
+        <ImportBackupModal
+          tripCount={pendingImport.trips.length}
+          expenseCount={pendingImport.trips.reduce(
+            (sum, entry) => sum + entry.expenses.length,
+            0,
+          )}
+          exportedAt={pendingImport.exportedAt}
+          onClose={() => setPendingImport(null)}
+          onConfirm={applyImportedBackup}
+        />
+      ) : null}
+
       {toast ? (
         <div className="toast" role="status">
           <CheckCircle2 size={19} />
@@ -615,12 +900,18 @@ function Sidebar({
   onNavigate,
   onInstall,
   installed,
+  authUser,
+  onOpenAuth,
+  onSignOut,
   mobile = false,
 }: {
   view: AppView;
   onNavigate: (view: AppView) => void;
   onInstall: () => void;
   installed: boolean;
+  authUser: AuthUserSummary | null;
+  onOpenAuth: () => void;
+  onSignOut: () => void;
   mobile?: boolean;
 }) {
   return (
@@ -670,9 +961,41 @@ function Sidebar({
       </button>
       <div className="sidebar-profile">
         <Avatar
-          member={{ id: "profile", name: "Anindya", initials: "AN", color: "#087f8c", role: "admin" }}
+          member={{
+            id: authUser?.userId ?? "profile",
+            name: authUser?.name ?? "Guest",
+            initials: memberInitials(authUser?.name ?? "Guest"),
+            color: "#087f8c",
+            role: "admin",
+          }}
         />
-        <span><strong>Anindya</strong><small>Trip organizer</small></span>
+        <span>
+          <strong>{authUser ? authUser.name : "Local mode"}</strong>
+          <small>{authUser ? authUser.email : "Sign in for cloud sync"}</small>
+        </span>
+        <span className="sidebar-profile-actions">
+          {authUser ? (
+            <button
+              className="icon-button"
+              type="button"
+              onClick={onSignOut}
+              aria-label="Sign out"
+              title="Sign out"
+            >
+              <LogOut size={16} />
+            </button>
+          ) : (
+            <button
+              className="icon-button"
+              type="button"
+              onClick={onOpenAuth}
+              aria-label="Sign in"
+              title="Sign in"
+            >
+              <LogIn size={16} />
+            </button>
+          )}
+        </span>
       </div>
     </aside>
   );
@@ -685,6 +1008,10 @@ function TopBar({
   onOpenMenu,
   onAddExpense,
   onNotify,
+  authUser,
+  syncStatus,
+  onOpenAuth,
+  onSyncNow,
 }: {
   trips: Trip[];
   activeTrip: Trip;
@@ -692,6 +1019,10 @@ function TopBar({
   onOpenMenu: () => void;
   onAddExpense: () => void;
   onNotify: () => void;
+  authUser: AuthUserSummary | null;
+  syncStatus: "idle" | "syncing" | "synced" | "error";
+  onOpenAuth: () => void;
+  onSyncNow: () => void;
 }) {
   return (
     <header className="topbar">
@@ -713,6 +1044,28 @@ function TopBar({
       </label>
 
       <div className="topbar-actions">
+        {authUser ? (
+          <button
+            className={`sync-pill ${syncStatus}`}
+            type="button"
+            onClick={onSyncNow}
+            title="Sync trips to server"
+          >
+            <RefreshCw size={15} className={syncStatus === "syncing" ? "spin" : undefined} />
+            <span>
+              {syncStatus === "syncing"
+                ? "Syncing..."
+                : syncStatus === "error"
+                  ? "Retry sync"
+                  : "Synced"}
+            </span>
+          </button>
+        ) : (
+          <button className="sync-pill" type="button" onClick={onOpenAuth}>
+            <LogIn size={15} />
+            <span>Sign in</span>
+          </button>
+        )}
         <button className="button button-primary topbar-add" type="button" onClick={onAddExpense} disabled={activeTrip.status === "archived"}>
           <Plus size={18} /> <span>Add expense</span>
         </button>
@@ -721,7 +1074,13 @@ function TopBar({
           <span className="notification-dot" />
         </button>
         <Avatar
-          member={{ id: "profile", name: "Anindya", initials: "AN", color: "#087f8c", role: "admin" }}
+          member={{
+            id: authUser?.userId ?? "profile",
+            name: authUser?.name ?? "Guest",
+            initials: memberInitials(authUser?.name ?? "Guest"),
+            color: "#087f8c",
+            role: "admin",
+          }}
         />
       </div>
     </header>
@@ -1161,7 +1520,15 @@ function SettlementScreen({
   );
 }
 
-function ReportsScreen({ trip, onExport }: { trip: Trip; onExport: () => void }) {
+function ReportsScreen({
+  trip,
+  onExportCsv,
+  onExportPng,
+}: {
+  trip: Trip;
+  onExportCsv: () => void;
+  onExportPng: () => void;
+}) {
   const balances = calculateBalances(trip);
   const total = totalSpent(trip);
   const largest = [...trip.expenses].sort((a, b) => b.amountMinor - a.amountMinor).slice(0, 4);
@@ -1173,7 +1540,25 @@ function ReportsScreen({ trip, onExport }: { trip: Trip; onExport: () => void })
         kicker={`${trip.name} · spending insights`}
         title="Trip reports"
         description="Understand where the money went and who covered it."
-        action={<button className="button button-secondary" type="button" onClick={onExport} disabled={trip.expenses.length === 0}><Download size={17} /> Export CSV</button>}
+        action={
+          <div className="report-actions">
+            <button
+              className="button button-primary"
+              type="button"
+              onClick={onExportPng}
+            >
+              <ImageDown size={17} /> Export PNG
+            </button>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={onExportCsv}
+              disabled={trip.expenses.length === 0}
+            >
+              <Download size={17} /> Export CSV
+            </button>
+          </div>
+        }
       />
       <section className="report-stat-grid">
         <StatCard label="Total spend" value={formatMoney(total, trip.currency)} icon={CircleDollarSign} tone="blue" />
@@ -1198,28 +1583,46 @@ function SettingsScreen({
   trip,
   installed,
   installAvailable,
+  authUser,
+  syncStatus,
+  lastSyncedAt,
+  online,
   onInstall,
   onEditTrip,
   onToggleArchive,
   onExportBackup,
+  onImportBackup,
+  onOpenAuth,
+  onSignOut,
+  onSyncNow,
+  onPullCloud,
   onReset,
 }: {
   trip: Trip;
   installed: boolean;
   installAvailable: boolean;
+  authUser: AuthUserSummary | null;
+  syncStatus: "idle" | "syncing" | "synced" | "error";
+  lastSyncedAt: string | null;
+  online: boolean;
   onInstall: () => void;
   onEditTrip: () => void;
   onToggleArchive: () => void;
   onExportBackup: () => void;
+  onImportBackup: () => void;
+  onOpenAuth: () => void;
+  onSignOut: () => void;
+  onSyncNow: () => void;
+  onPullCloud: () => void;
   onReset: () => void;
 }) {
   return (
     <div className="screen settings-screen">
-      <PageHeading kicker="Preferences and data" title="Settings" description="Manage this trip, your installed app, and local data." />
+      <PageHeading kicker="Preferences and data" title="Settings" description="Manage this trip, cloud sync, and local backups." />
       <div className="settings-grid">
         <section className="card setting-card install-setting-card">
           <div className="setting-icon green"><Smartphone size={23} /></div>
-          <div><span className="section-kicker">Android-ready PWA</span><h2>{installed ? "TripSplit is installed" : "Install TripSplit"}</h2><p>{installed ? "Launch it from your home screen in a focused app window." : installAvailable ? "Your browser is ready to add TripSplit to your home screen." : "In Android Chrome, open the menu and choose Install app or Add to Home screen."}</p></div>
+          <div><span className="section-kicker">Android-ready PWA · {APP_VERSION}</span><h2>{installed ? "TripSplit is installed" : "Install TripSplit"}</h2><p>{installed ? "Launch it from your home screen in a focused app window." : installAvailable ? "Your browser is ready to add TripSplit to your home screen." : "In Android Chrome, open the menu and choose Install app or Add to Home screen."}</p></div>
           <button className="button button-primary" type="button" onClick={onInstall} disabled={installed}>{installed ? <CheckCircle2 size={17} /> : <Download size={17} />}{installed ? "Installed" : "Install app"}</button>
         </section>
 
@@ -1231,13 +1634,58 @@ function SettingsScreen({
 
         <section className="card setting-card">
           <div className="setting-icon violet"><Cloud size={23} /></div>
-          <div><span className="section-kicker">Local-first data</span><h2>Backup your trips</h2><p>This showcase stores trip data on this device. Download a JSON backup before clearing browser storage.</p></div>
-          <button className="button button-secondary" type="button" onClick={onExportBackup}><Download size={17} /> Download backup</button>
+          <div><span className="section-kicker">Local backup</span><h2>Export or restore JSON</h2><p>Save a local JSON snapshot of all trips, or import a backup file to merge or restore.</p></div>
+          <div className="setting-actions">
+            <button className="button button-secondary" type="button" onClick={onExportBackup}><Download size={17} /> Download backup</button>
+            <button className="button button-secondary" type="button" onClick={onImportBackup}><Upload size={17} /> Import backup</button>
+          </div>
         </section>
 
         <section className="card setting-card safety-card">
           <div className="setting-icon amber"><ShieldCheck size={23} /></div>
-          <div><span className="section-kicker">Showcase mode</span><h2>Privacy and sync</h2><p>No financial data is sent to a server in this deployment. Authentication, cloud sync, and private receipt storage require a production backend before use with sensitive data.</p></div>
+          <div>
+            <span className="section-kicker">Account & cloud sync</span>
+            <h2>{authUser ? authUser.name : "Sign in to sync"}</h2>
+            <p>
+              {authUser
+                ? `Signed in as ${authUser.email}. Changes automatically sync to the server when online.`
+                : "Create an account or sign in to sync your trips to the server across sessions."}
+            </p>
+            {authUser && lastSyncedAt ? (
+              <small className="sync-meta">
+                Last synced: {new Date(lastSyncedAt).toLocaleString()}
+              </small>
+            ) : null}
+          </div>
+          <div className="setting-actions">
+            {authUser ? (
+              <>
+                <button
+                  className="button button-primary"
+                  type="button"
+                  onClick={onSyncNow}
+                  disabled={!online || syncStatus === "syncing"}
+                >
+                  <RefreshCw size={16} /> {syncStatus === "syncing" ? "Syncing..." : "Sync now"}
+                </button>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={onPullCloud}
+                  disabled={!online || syncStatus === "syncing"}
+                >
+                  <Cloud size={16} /> Pull cloud
+                </button>
+                <button className="button button-secondary" type="button" onClick={onSignOut}>
+                  <LogOut size={16} /> Sign out
+                </button>
+              </>
+            ) : (
+              <button className="button button-primary" type="button" onClick={onOpenAuth}>
+                <LogIn size={16} /> Sign in / Register
+              </button>
+            )}
+          </div>
         </section>
       </div>
 

@@ -3355,3 +3355,184 @@ h3 {
     transition-duration: 0.01ms !important;
   }
 }
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 4px;
+  margin-bottom: 16px;
+  background: #edf3fa;
+  border-radius: 12px;
+}
+
+.auth-tab {
+  border: 0;
+  background: transparent;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #52657c;
+  cursor: pointer;
+}
+
+.auth-tab.active {
+  background: #ffffff;
+  color: #0b57d0;
+  box-shadow: 0 2px 8px rgba(16, 35, 58, 0.08);
+}
+
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #d7e3f1;
+  background: #ffffff;
+  color: #1c324c;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sync-pill:hover {
+  background: #f4f8fc;
+}
+
+.sync-pill.synced {
+  border-color: #bfe8d8;
+  background: #effaf5;
+  color: #12805c;
+}
+
+.sync-pill.error {
+  border-color: #f4c7c3;
+  background: #fdf2f1;
+  color: #c94038;
+}
+
+.sync-pill .spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sidebar-profile-actions {
+  margin-left: auto;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.import-summary {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f4f8fc;
+  border: 1px solid #dce6f2;
+  display: grid;
+  gap: 4px;
+}
+
+.import-summary small {
+  color: #5c6f87;
+  font-size: 12px;
+}
+
+.import-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #52657c;
+}
+
+.sync-meta {
+  display: block;
+  margin-top: 6px;
+  color: #5c6f87;
+  font-size: 12px;
+}
+
+.hidden-file-input {
+  display: none;
+}
+
+.pwa-install-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 28px 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #eaf3ff, #f3f9ff);
+  border: 1px solid #cfe1fb;
+  color: #10233a;
+}
+
+.pwa-install-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.pwa-install-copy svg {
+  color: #0b57d0;
+  flex-shrink: 0;
+}
+
+.pwa-install-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.app-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 28px 26px;
+  margin-top: auto;
+  border-top: 1px solid #e4ecf5;
+  color: #5c6f87;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.app-version {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eaf1f9;
+  color: #0b57d0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .pwa-install-banner {
+    margin: 12px 16px 0;
+    flex-wrap: wrap;
+  }
+
+  .app-footer {
+    padding: 16px 16px 92px;
+    flex-direction: column;
+    text-align: center;
+    gap: 6px;
+  }
+}

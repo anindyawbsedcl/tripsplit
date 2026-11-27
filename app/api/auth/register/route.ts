@@ -1,0 +1,48 @@
+import { NextResponse } from "next/server";
+import { sessionCookieOptions, signSessionToken } from "@/lib/auth";
+import { registerUser } from "@/lib/server-store";
+
+export async function POST(request: Request) {
+  let body: { name?: unknown; email?: unknown; password?: unknown };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const email = typeof body.email === "string" ? body.email.trim() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+
+  if (!name || name.length > 60) {
+    return NextResponse.json(
+      { error: "Enter a valid display name (up to 60 characters)." },
+      { status: 400 },
+    );
+  }
+  if (!/^\S+@\S+\.\S+$/.test(email)) {
+    return NextResponse.json(
+      { error: "Enter a valid email address." },
+      { status: 400 },
+    );
+  }
+  if (password.length < 6) {
+    return NextResponse.json(
+      { error: "Password must be at least 6 characters long." },
+      { status: 400 },
+    );
+  }
+
+  const result = await registerUser({ name, email, password });
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: 409 });
+  }
+
+  const token = signSessionToken(result.user);
+  const response = NextResponse.json({ user: result.user }, { status: 201 });
+  response.cookies.set({
+    ...sessionCookieOptions(),
+    value: token,
+  });
+  return response;
+}
