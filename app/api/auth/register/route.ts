@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { sessionCookieOptions, signSessionToken } from "@/lib/auth";
 import { registerUser } from "@/lib/server-store";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  createSupabaseAdminClient,
+  createSupabaseServerClient,
+} from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   let body: { name?: unknown; email?: unknown; password?: unknown };
@@ -36,6 +39,42 @@ export async function POST(request: Request) {
 
   const supabase = await createSupabaseServerClient();
   if (supabase) {
+    const admin = createSupabaseAdminClient();
+    if (admin) {
+      const { error: createError } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { name },
+      });
+      if (createError) {
+        return NextResponse.json(
+          { error: createError.message },
+          { status: 400 },
+        );
+      }
+
+      const { data: signInData, error: signInError } =
+        await supabase.auth.signInWithPassword({ email, password });
+      if (signInError || !signInData.user) {
+        return NextResponse.json(
+          { error: signInError?.message ?? "Account created, please sign in." },
+          { status: 400 },
+        );
+      }
+
+      return NextResponse.json(
+        {
+          user: {
+            userId: signInData.user.id,
+            email: signInData.user.email ?? email,
+            name: (signInData.user.user_metadata?.name as string) || name,
+          },
+        },
+        { status: 201 },
+      );
+    }
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
