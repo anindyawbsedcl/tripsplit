@@ -715,8 +715,6 @@ export function TripSplitApp() {
         onInstall={installApp}
         installed={standalone}
         authUser={authUser}
-        onOpenAuth={() => setAuthModalOpen(true)}
-        onSignOut={signOut}
       />
 
       {mobileMenuOpen ? (
@@ -736,11 +734,6 @@ export function TripSplitApp() {
               onInstall={installApp}
               installed={standalone}
               authUser={authUser}
-              onOpenAuth={() => {
-                setMobileMenuOpen(false);
-                setAuthModalOpen(true);
-              }}
-              onSignOut={signOut}
               mobile
             />
           </div>
@@ -758,6 +751,8 @@ export function TripSplitApp() {
           authUser={authUser}
           syncStatus={syncStatus}
           onOpenAuth={() => setAuthModalOpen(true)}
+          onSignOut={() => void signOut()}
+          onNavigate={navigate}
           onSyncNow={() => void pushToCloud(trips, activeTripId, true)}
           theme={theme}
           onToggleTheme={toggleTheme}
@@ -960,8 +955,6 @@ function Sidebar({
   onInstall,
   installed,
   authUser,
-  onOpenAuth,
-  onSignOut,
   mobile = false,
 }: {
   view: AppView;
@@ -969,8 +962,6 @@ function Sidebar({
   onInstall: () => void;
   installed: boolean;
   authUser: AuthUserSummary | null;
-  onOpenAuth: () => void;
-  onSignOut: () => void;
   mobile?: boolean;
 }) {
   return (
@@ -1028,32 +1019,9 @@ function Sidebar({
             role: "admin",
           }}
         />
-        <span>
+        <span className="sidebar-profile-copy">
           <strong>{authUser ? authUser.name : "Local mode"}</strong>
           <small>{authUser ? authUser.email : "Sign in for cloud sync"}</small>
-        </span>
-        <span className="sidebar-profile-actions">
-          {authUser ? (
-            <button
-              className="icon-button"
-              type="button"
-              onClick={onSignOut}
-              aria-label="Sign out"
-              title="Sign out"
-            >
-              <LogOut size={16} />
-            </button>
-          ) : (
-            <button
-              className="icon-button"
-              type="button"
-              onClick={onOpenAuth}
-              aria-label="Sign in"
-              title="Sign in"
-            >
-              <LogIn size={16} />
-            </button>
-          )}
         </span>
       </div>
     </aside>
@@ -1070,6 +1038,8 @@ function TopBar({
   authUser,
   syncStatus,
   onOpenAuth,
+  onSignOut,
+  onNavigate,
   onSyncNow,
   theme,
   onToggleTheme,
@@ -1083,10 +1053,36 @@ function TopBar({
   authUser: AuthUserSummary | null;
   syncStatus: "idle" | "syncing" | "synced" | "error";
   onOpenAuth: () => void;
+  onSignOut: () => void;
+  onNavigate: (view: AppView) => void;
   onSyncNow: () => void;
   theme: "light" | "dark";
   onToggleTheme: () => void;
 }) {
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(event.target as Node)
+      ) {
+        setProfileMenuOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setProfileMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [profileMenuOpen]);
+
   const switcherTrips = trips.filter(
     (trip) => trip.status === "active" || trip.id === activeTrip.id,
   );
@@ -1151,15 +1147,74 @@ function TopBar({
           <Bell size={19} />
           <span className="notification-dot" />
         </button>
-        <Avatar
-          member={{
-            id: authUser?.userId ?? "profile",
-            name: authUser?.name ?? "Guest",
-            initials: memberInitials(authUser?.name ?? "Guest"),
-            color: "#087f8c",
-            role: "admin",
-          }}
-        />
+        <div className="profile-menu-wrap" ref={profileMenuRef}>
+          <button
+            className="profile-menu-trigger"
+            type="button"
+            onClick={() => setProfileMenuOpen((open) => !open)}
+            aria-label="Open account menu"
+            aria-expanded={profileMenuOpen}
+            aria-haspopup="menu"
+          >
+            <Avatar
+              member={{
+                id: authUser?.userId ?? "profile",
+                name: authUser?.name ?? "Guest",
+                initials: memberInitials(authUser?.name ?? "Guest"),
+                color: "#087f8c",
+                role: "admin",
+              }}
+            />
+          </button>
+
+          {profileMenuOpen ? (
+            <div className="profile-menu" role="menu">
+              <div className="profile-menu-header">
+                <strong>{authUser ? authUser.name : "Local mode"}</strong>
+                <small>{authUser ? authUser.email : "Not signed in"}</small>
+              </div>
+              <button
+                className="profile-menu-item"
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  onNavigate("settings");
+                }}
+              >
+                <Settings size={16} />
+                <span>Settings</span>
+              </button>
+              {authUser ? (
+                <button
+                  className="profile-menu-item danger"
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    onSignOut();
+                  }}
+                >
+                  <LogOut size={16} />
+                  <span>Sign out</span>
+                </button>
+              ) : (
+                <button
+                  className="profile-menu-item"
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    onOpenAuth();
+                  }}
+                >
+                  <LogIn size={16} />
+                  <span>Sign in / Register</span>
+                </button>
+              )}
+            </div>
+          ) : null}
+        </div>
       </div>
     </header>
   );
