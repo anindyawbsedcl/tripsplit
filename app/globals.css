@@ -3741,6 +3741,97 @@ html[data-theme="dark"] .sidebar {
   border-right-color: var(--line);
 }
 
+html[data-theme="dark"] .modal-header,
+html[data-theme="dark"] .modal-actions,
+html[data-theme="dark"] .sticky-actions {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .modal-header h2,
+html[data-theme="dark"] .fieldset-heading,
+html[data-theme="dark"] .field > span,
+html[data-theme="dark"] .participant-chip > span:nth-child(2) strong {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .input-with-prefix,
+html[data-theme="dark"] .search-field,
+html[data-theme="dark"] .filter-field {
+  background: var(--canvas-warm);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .search-field:focus-within,
+html[data-theme="dark"] .input-with-prefix:focus-within {
+  background: var(--canvas-warm);
+  border-color: #4f8de0;
+}
+
+html[data-theme="dark"] .search-field input,
+html[data-theme="dark"] .filter-field select,
+html[data-theme="dark"] .input-with-prefix input {
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+}
+
+html[data-theme="dark"] .filter-field select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .input-with-prefix strong {
+  background: #17263d;
+  border-right-color: var(--line);
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .category-option,
+html[data-theme="dark"] .cover-option,
+html[data-theme="dark"] .participant-chip,
+html[data-theme="dark"] .custom-shares,
+html[data-theme="dark"] .item-editor {
+  background: var(--canvas-warm);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .category-option.selected {
+  background: #10322b;
+  border-color: #26a686;
+  color: #5ce0b8;
+}
+
+html[data-theme="dark"] .cover-option.selected,
+html[data-theme="dark"] .participant-chip.selected {
+  background: #152b47;
+  border-color: #4f8de0;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .segmented-control {
+  background: var(--canvas-warm);
+  border: 1px solid var(--line);
+}
+
+html[data-theme="dark"] .segmented-control button {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .segmented-control button.selected {
+  background: var(--blue-700);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .expense-toolbar {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
 html[data-theme="dark"] input,
 html[data-theme="dark"] select,
 html[data-theme="dark"] textarea {
