@@ -81,7 +81,7 @@ import {
 
 const STORAGE_KEY = "tripsplit-state-v1";
 const THEME_STORAGE_KEY = "tripsplit-theme";
-const APP_VERSION = "v1.2.0";
+const APP_VERSION = "v1.3.0";
 const MEMBER_COLORS = ["#087f8c", "#2563c9", "#e46d45", "#8b4cc3", "#cf3d71", "#31885b"];
 
 interface BeforeInstallPromptEvent extends Event {

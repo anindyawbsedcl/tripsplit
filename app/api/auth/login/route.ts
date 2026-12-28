@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sessionCookieOptions, signSessionToken } from "@/lib/auth";
 import { authenticateUser } from "@/lib/server-store";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   let body: { email?: unknown; password?: unknown };
@@ -18,6 +19,31 @@ export async function POST(request: Request) {
       { error: "Email and password are required." },
       { status: 400 },
     );
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    if (error || !data.user) {
+      return NextResponse.json(
+        { error: error?.message ?? "Invalid email or password." },
+        { status: 401 },
+      );
+    }
+    const displayName =
+      (data.user.user_metadata?.name as string) ||
+      data.user.email?.split("@")[0] ||
+      "Traveler";
+    return NextResponse.json({
+      user: {
+        userId: data.user.id,
+        email: data.user.email ?? email,
+        name: displayName,
+      },
+    });
   }
 
   const result = await authenticateUser({ email, password });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sessionCookieOptions, signSessionToken } from "@/lib/auth";
 import { registerUser } from "@/lib/server-store";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   let body: { name?: unknown; email?: unknown; password?: unknown };
@@ -30,6 +31,31 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Password must be at least 6 characters long." },
       { status: 400 },
+    );
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { name } },
+    });
+    if (error || !data.user) {
+      return NextResponse.json(
+        { error: error?.message ?? "Could not create account." },
+        { status: 400 },
+      );
+    }
+    return NextResponse.json(
+      {
+        user: {
+          userId: data.user.id,
+          email: data.user.email ?? email,
+          name: (data.user.user_metadata?.name as string) || name,
+        },
+      },
+      { status: 201 },
     );
   }
 
