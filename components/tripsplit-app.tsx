@@ -158,8 +158,13 @@ export function TripSplitApp() {
           body: JSON.stringify({ trips: nextTrips, activeTripId: nextActiveTripId }),
         });
         if (!response.ok) {
+          const errData = (await response.json().catch(() => ({}))) as {
+            error?: string;
+          };
           setSyncStatus("error");
-          if (notify) setToast("Could not sync to server.");
+          if (notify) {
+            setToast(errData.error || "Could not sync to server.");
+          }
           return false;
         }
         const data = (await response.json()) as { updatedAt: string };
@@ -181,8 +186,13 @@ export function TripSplitApp() {
     try {
       const response = await fetch("/api/sync", { cache: "no-store" });
       if (!response.ok) {
+        const errData = (await response.json().catch(() => ({}))) as {
+          error?: string;
+        };
         setSyncStatus("error");
-        if (notify) setToast("Could not load cloud backup.");
+        if (notify) {
+          setToast(errData.error || "Could not load cloud backup.");
+        }
         return null;
       }
       const data = (await response.json()) as {

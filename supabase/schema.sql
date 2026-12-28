@@ -10,6 +10,9 @@ create table if not exists public.workspaces (
 
 alter table public.workspaces enable row level security;
 
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.workspaces to authenticated;
+
 drop policy if exists "Users can read their own workspace" on public.workspaces;
 create policy "Users can read their own workspace"
   on public.workspaces for select
