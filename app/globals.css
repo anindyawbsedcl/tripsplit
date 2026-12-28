@@ -3832,6 +3832,127 @@ html[data-theme="dark"] .expense-toolbar {
   border-color: var(--line);
 }
 
+/* Members */
+html[data-theme="dark"] .member-table-header {
+  background: var(--canvas-warm);
+  border-bottom-color: var(--line);
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .member-row:hover {
+  background: #17263d;
+}
+
+html[data-theme="dark"] .balance-pill.settled {
+  background: #17263d;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .balance-pill.receives {
+  background: #10322b;
+  color: #5ce0b8;
+}
+
+html[data-theme="dark"] .balance-pill.owes {
+  background: #3a1a20;
+  color: #ff8e88;
+}
+
+html[data-theme="dark"] .info-callout {
+  background: #13253e;
+  border-color: #294975;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .info-callout strong {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .info-callout p {
+  color: var(--muted);
+}
+
+/* Expenses & Settlement */
+html[data-theme="dark"] .expense-group-card,
+html[data-theme="dark"] .transfer-card,
+html[data-theme="dark"] .balance-card,
+html[data-theme="dark"] .data-controls {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .transfer-row.paid,
+html[data-theme="dark"] .inline-success {
+  background: #10322b;
+  border-color: #1c5a4c;
+  color: #5ce0b8;
+}
+
+html[data-theme="dark"] .transfer-arrow {
+  background: var(--canvas-warm);
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .transfer-button {
+  background: var(--canvas-warm);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .transfer-button.paid {
+  background: #10322b;
+  border-color: #1c5a4c;
+  color: #5ce0b8;
+}
+
+html[data-theme="dark"] .balance-value.receives {
+  color: #5ce0b8;
+}
+
+html[data-theme="dark"] .balance-value.owes {
+  color: #ff8e88;
+}
+
+html[data-theme="dark"] .balance-value.settled {
+  color: var(--muted);
+}
+
+/* Reports & Donut Chart */
+html[data-theme="dark"] .donut-chart::after {
+  background: var(--surface);
+}
+
+html[data-theme="dark"] .donut-chart strong,
+html[data-theme="dark"] .trend-summary strong {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .trend-summary {
+  background: var(--canvas-warm);
+  border-color: var(--line);
+}
+
+/* Settings icons */
+html[data-theme="dark"] .setting-icon.blue {
+  background: #152b47;
+  color: #6cb0ff;
+}
+
+html[data-theme="dark"] .setting-icon.green {
+  background: #10322b;
+  color: #5ce0b8;
+}
+
+html[data-theme="dark"] .setting-icon.amber {
+  background: #352710;
+  color: #f6c453;
+}
+
+html[data-theme="dark"] .setting-icon.violet {
+  background: #291e42;
+  color: #c29dff;
+}
+
 html[data-theme="dark"] input,
 html[data-theme="dark"] select,
 html[data-theme="dark"] textarea {
